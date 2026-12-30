@@ -19,6 +19,8 @@ for mark, value in [
     ('/*TEXT*/', r('text.js')),
     ('/*LOGIN*/', r('login.js')),
     ('/*APP*/', r('app.js')),
+    ('/*UPDATE*/', r('update.js')),
+    ('/*NEWS*/{}', r('news.json').strip()),
 ]:
     page = page.replace(mark, value, 1)
 os.makedirs('../assets', exist_ok=True)

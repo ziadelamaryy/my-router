@@ -15,3 +15,9 @@ zipalign -f 4 out/u.apk out/a.apk
 [ -f "$KS" ] || [ -n "$KEYSTORE" ] || keytool -genkeypair -keystore "$KS" -storepass "$KSP" -keypass "$KSP" -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=My Router debug"
 apksigner sign --ks "$KS" --ks-pass env:KSP --out out/MyRouter.apk out/a.apk
 apksigner verify -v out/MyRouter.apk | head -5
+# What installed copies read to learn about this version (see Update.java)
+python3 - <<'PY'
+import hashlib, json, re
+m = open('AndroidManifest.xml').read(); v = re.search(r'versionName="([^"]+)"', m)[1]; b = open('out/MyRouter.apk', 'rb').read()
+json.dump(dict(code=int(re.search(r'versionCode="(\d+)"', m)[1]), v=v, file='MyRouter-%s.apk' % v, size=len(b), sha=hashlib.sha256(b).hexdigest(), **json.load(open('ui/news.json', encoding='utf8'))), open('out/android.json', 'w', encoding='utf8'), ensure_ascii=False)
+PY

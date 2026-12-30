@@ -19,7 +19,9 @@ Read this first when continuing work on the app. It holds what was decided and w
 - One version number for both, from `AndroidManifest.xml`. Every update is made and tested for both, then released together
 - Claude makes the changes, runs the tests, updates these notes and pushes. The owner approves the design and tries it on the phones
 - Before a release run `test/ui.js`, `test/signin.js`, `test/router-jobs.js`, `test/jobs.js` and `test/iphone.js`
-- Still open: iPhones cannot download from a private repository, so the built iPhone file needs a public address before updates can arrive by themselves. It must not show the owner's name. Until then `My Router.scriptable` is sent by hand
+- The owner agreed to a public repository on his own profile. His name must not appear in the code or the app
+- iPhone updates: every push rebuilds `my-router.js` and `iphone.json` on the latest release. An installed copy checks them after opening, downloads a newer build and uses it the next time. A build that fails to open is dropped (`ios/native.js`). This works only while the repository is public
+- Android does not update by itself yet
 
 ## Signing in and out
 
@@ -68,10 +70,11 @@ Never tested on a real router: Wi-Fi name and password. A safe way is to save th
 
 ## iPhone
 
-- Runs in the free Scriptable app, with the same interface. `node ios/build.js` (after `python3 ui/build.py`) makes `ios/out/My Router.scriptable`
+- Runs in the free Scriptable app, with the same interface. `node ios/build.js` (after `python3 ui/build.py`) makes `ios/out/MyRouter.scriptable`
 - Seen on a real iPhone: Scriptable's web view refuses the router's certificate, but its `Request` accepts it. So the router's page runs in a hidden frame and every request goes through `Request` (`ios/shim.js` in the page, `ios/native.js` in Scriptable)
 - "The Internet connection appears to be offline" means the Local Network permission is off for Scriptable
 - The certificate cannot be compared, so the router's serial number is
 - Left out: asking each device whether it is still here, and this phone's own signal
 - Opens from the saved session without loading the router page; the page is only loaded to sign in or change something. Router scripts are kept on the phone
-- Test: `JQ=path/to/jquery.js node test/iphone.js`. Opens fine on the owner's iPhone; saving changes from an iPhone is not yet tried on the real router
+- Test: `node test/iphone.js`. Opens fine on the owner's iPhone; saving changes from an iPhone is not yet tried on the real router
+- Never show the web view before its page has loaded: on a real iPhone it stayed black until the app was closed and opened again

@@ -3,6 +3,7 @@
   "private": true,
   "devDependencies": {
     "@fontsource/ibm-plex-sans-arabic": "6.0.0",
-    "playwright": "^1.0.0"
+    "playwright": "^1.0.0",
+    "jquery": "1.12.4"
   }
 }

@@ -1,8 +1,26 @@
 // My Router for iPhone. Runs in the free Scriptable app. Built by ios/build.js
-const VERSION = "__VERSION__", PAGE = "__PAGE__";
+const VERSION = "__VERSION__", BUILD = "__BUILD__", UPDATES = "__UPDATES__";
+function saved() {
+  try { const fm = FileManager.local(), d = fm.documentsDirectory(), f = fm.joinPath(d, 'my-router-update.json'); return fm.fileExists(f) ? JSON.parse(fm.readString(f)) : null; } catch (e) { return null; }
+}
+// A newer version that was downloaded earlier runs instead of this one. If it fails to open twice, it is not used again
+async function start() {
+  const m = saved();
+  if (!globalThis.myRouterNew && m && m.build > BUILD && m.tries < 2) {
+    const fm = FileManager.local(), d = fm.documentsDirectory();
+    m.tries++; fm.writeString(fm.joinPath(d, 'my-router-update.json'), JSON.stringify(m));
+    globalThis.myRouterNew = true;
+    try { await new (Object.getPrototypeOf(async function () { }).constructor)(fm.readString(fm.joinPath(d, 'my-router-update.js')))(); delete globalThis.myRouterNew; return; }
+    catch (e) { delete globalThis.myRouterNew; m.tries = 9; fm.writeString(fm.joinPath(d, 'my-router-update.json'), JSON.stringify(m)); }
+  }
+  await main(false);
+}
+async function main(fallback) {
+const PAGE = "__PAGE__";
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const fm = FileManager.local(), file = fm.joinPath(fm.documentsDirectory(), 'my-router.json');
 const box = fm.joinPath(fm.cachesDirectory(), 'my-router'); if (!fm.fileExists(box)) fm.createDirectory(box, true);
+const upd = (n) => fm.joinPath(fm.documentsDirectory(), 'my-router-update.' + n);
 let db = { kv: {}, routers: [] };
 try { if (fm.fileExists(file)) db = Object.assign(db, JSON.parse(fm.readString(file))); } catch (e) { }
 const store = () => fm.writeString(file, JSON.stringify(db));
@@ -54,19 +72,27 @@ const ops = {
   async settings() { Safari.open('App-prefs:WIFI'); }
 };
 
-const ui = new WebView(), wait = (ms) => new Promise((ok) => Timer.schedule(ms, false, ok));
+let ui; const wait = (ms) => new Promise((ok) => Timer.schedule(ms, false, ok));
 const js = (x) => JSON.stringify(x === undefined ? null : x).replace(/\u2028|\u2029/g, '');
 let open = true, up = false, problem = '';
 // The router page is only ever opened by the code in the page. When it wants to move on, that is handed over instead
-ui.shouldAllowRequest = (r) => {
+const guard = (r) => {
   if (!up || !/^https?:/i.test(r.url)) return true;
   ui.evaluateJavaScript('onNav(' + js(r.url) + ')').catch(() => { }); return false;
 };
 const first = db.routers.filter((x) => local(x.ip))[0];
 const state = js({ kv: db.kv, routers: db.routers, ua: UA }).replace(/</g, '\\u003c');
-const loading = ui.loadHTML(PAGE.replace('"__STATE__"', () => state), 'https://' + (first ? first.ip : '192.168.1.1') + '/');
-const closed = ui.present(true).then(() => { open = false; }); // on screen at once, filled a moment later
-await loading; up = true;
+const html = PAGE.replace('"__STATE__"', () => state), limit = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('The page did not load'); })]);
+// Shown only once it really has content: shown any earlier, it can stay black. A page that does not come is loaded again
+for (let k = 1; !up; k++) {
+  ui = new WebView(); ui.shouldAllowRequest = guard;
+  try {
+    await limit(ui.loadHTML(html, 'https://' + (first ? first.ip : '192.168.1.1') + '/'), 6000);
+    if (!await limit(ui.evaluateJavaScript('document.getElementById("m").innerText.length'), 3000)) throw new Error('The page is empty');
+    up = true;
+  } catch (e) { if (k > 2) throw e; }
+}
+const closed = ui.present(true).then(() => { open = false; });
 async function serve() {
   let quiet = 0;
   while (open) {
@@ -80,6 +106,22 @@ async function answer(o) {
   if (open) try { await ui.evaluateJavaScript('N.got(' + o.i + ',' + js(r) + ')'); } catch (e) { }
 }
 serve().catch((e) => { problem = String(e); });
+// This version opened and works: keep it, then look for a newer one. It is used the next time the app opens
+async function update() {
+  await wait(4000); if (!open || !await ui.evaluateJavaScript('document.getElementById("m").innerText.length')) return;
+  const m = saved(); if (m && m.build === BUILD && m.tries) { m.tries = 0; fm.writeString(upd('json'), js(m)); }
+  const get = (f) => { const r = new Request(UPDATES + f); r.timeoutInterval = 60; return r; };
+  const n = await get('iphone.json').loadJSON();
+  if (!(n.build > BUILD) || m && m.build >= n.build) return;
+  const t = await get('my-router.js').loadString();
+  if (t.length !== n.size || !t.trim().endsWith('// end ' + n.build)) return; // incomplete, or a page saying something else
+  fm.writeString(upd('js'), t); fm.writeString(upd('json'), js({ build: n.build, tries: 0 }));
+}
+if (UPDATES) update().catch(() => { });
 await closed;
+if (problem && fallback) throw new Error(problem);
 if (problem) { const a = new Alert(); a.title = 'My Router ' + VERSION; a.message = problem; a.addAction('OK'); await a.present(); }
+}
+if (globalThis.myRouterNew) await main(true); else await start();
 Script.complete();
+// end __BUILDN__

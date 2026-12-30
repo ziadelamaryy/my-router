@@ -26,7 +26,7 @@ function bootP(){var x=R(),o=others(),w=why(),again=function(){refresh()};
  if(w==='inuse')return[lgP([lgH(t('lg_use'),t('lg_usep')),ibtn('refresh-cw','retry',again),E('p',{className:'nt c',textContent:t('lg_useh')}),...more])];
  if(w==='cert')return[lgP([lgH(t('cert'),t('lg_cert')),...o,btn('mine',function(){App.forgetPin(C);refresh()},1),E('p',{className:'nt c',textContent:t('certp')})])];
  if(w==='model')return[lgP([lgH(t('lg_mod'),t('lg_modp')),btn('openp',function(){App.openRouter()}),btn('retry',again,1),...more])];
- return[lgP([lgH(t('lg_off'),t('lg_offp')),ibtn('wifi','lg_wf',function(){App.open('wifi')}),ibtn('refresh-cw','retry',again,'alt'),E('div',{className:'list pad'},E('b',{style:'font-weight:500',textContent:t('lg_chk')}),...[1,2,3].map(function(n){return E('p',{textContent:t('lg_c'+n)})})),...more])]}
+ return[lgP([lgH(t('lg_off'),t('lg_offp')),ibtn('wifi','lg_wf',function(){App.open('wifi')}),ibtn('refresh-cw','retry',again,'alt'),E('div',{className:'list pad'},E('b',{style:'font-weight:500',textContent:t('lg_chk')}),...(App.ios?[1,2,3,4]:[1,2,3]).map(function(n){return E('p',{textContent:t('lg_c'+n)})})),...more])]}
 // One form for a new router, a changed one and a refused password
 var FM=null;
 function form(x,ask){FM={id:x?x.id:'',n:x?x.name:'',ip:x?x.ip:'192.168.1.1',u:x?x.user:'',p:'',k:!x||x.saved||!!ask,edit:!!x&&!ask,ask:!!ask,saved:!!x&&x.saved,more:!!x&&!ask};sheet=null;go('form')()}

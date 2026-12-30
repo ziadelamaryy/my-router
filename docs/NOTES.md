@@ -9,7 +9,7 @@ Read this first when continuing work on the app. It holds what was decided and w
 - Design first, then build. Group changes into few versions
 - Nothing that uses up the data plan or needs the app open all day. The speed test is the exception: it is optional and says how much it uses
 - What the router does not allow is left out of the app
-- Left out on purpose: app lock, data usage, QR as a main feature, automatic restart, guest network, upload limits, changing the router page password, iPhone version
+- Left out on purpose: app lock, data usage, QR as a main feature, automatic restart, guest network, upload limits, changing the router page password
 - Never touch Restore or Upgrade on the router
 
 ## Signing in and out
@@ -56,3 +56,12 @@ Never tested on a real router: Wi-Fi name and password. A safe way is to save th
 - The channel list has `Auto`; choosing a number turns automatic off
 - The router signs the app out after a few quiet minutes
 - Changing the filter, the channel or WPS makes the Wi-Fi blink and it comes back within a minute
+
+## iPhone
+
+- Runs in the free Scriptable app, with the same interface. `node ios/build.js` (after `python3 ui/build.py`) makes `ios/out/My Router.scriptable`
+- Seen on a real iPhone: Scriptable's web view refuses the router's certificate, but its `Request` accepts it. So the router's page runs in a hidden frame and every request goes through `Request` (`ios/shim.js` in the page, `ios/native.js` in Scriptable)
+- "The Internet connection appears to be offline" means the Local Network permission is off for Scriptable
+- The certificate cannot be compared, so the router's serial number is
+- Left out: asking each device whether it is still here, and this phone's own signal
+- Test: `JQ=path/to/jquery.js node test/iphone.js`. Signing in and saving are not yet tried on the real router from an iPhone

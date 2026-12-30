@@ -19,7 +19,7 @@ async function main(fallback) {
 const PAGE = "__PAGE__";
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const fm = FileManager.local(), file = fm.joinPath(fm.documentsDirectory(), 'my-router.json');
-const box = fm.joinPath(fm.cachesDirectory(), 'my-router'); if (!fm.fileExists(box)) fm.createDirectory(box, true);
+let box = ''; try { box = fm.joinPath(fm.cacheDirectory(), 'my-router'); if (!fm.fileExists(box)) fm.createDirectory(box, true); } catch (e) { box = ''; }
 const upd = (n) => fm.joinPath(fm.documentsDirectory(), 'my-router-update.' + n);
 let db = { kv: {}, routers: [] };
 try { if (fm.fileExists(file)) db = Object.assign(db, JSON.parse(fm.readString(file))); } catch (e) { }
@@ -54,9 +54,9 @@ const ops = {
   // The router's own scripts never change until its software does: kept on the phone
   async file(a) {
     const f = fm.joinPath(box, (a.host + a.u + a.v).replace(/[^A-Za-z0-9]+/g, '-').slice(-180));
-    if (a.v && fm.fileExists(f)) return { st: 200, t: fm.readString(f) };
+    if (box && a.v && fm.fileExists(f)) return { st: 200, t: fm.readString(f) };
     const r = await ops.http({ m: 'GET', host: a.host, u: a.u });
-    if (a.v && r.st === 200 && r.t && !/^\s*<(!doctype|html)/i.test(r.t)) fm.writeString(f, r.t);
+    if (box && a.v && r.st === 200 && r.t && !/^\s*<(!doctype|html)/i.test(r.t)) fm.writeString(f, r.t);
     return r;
   },
   async pass(a) { return once[a.id] || (Keychain.contains(key(a.id)) ? Keychain.get(key(a.id)) : ''); },
@@ -83,28 +83,40 @@ const guard = (r) => {
 const first = db.routers.filter((x) => local(x.ip))[0];
 const state = js({ kv: db.kv, routers: db.routers, ua: UA }).replace(/</g, '\\u003c');
 const html = PAGE.replace('"__STATE__"', () => state), limit = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('The page did not load'); })]);
-// Shown only once it really has content: shown any earlier, it can stay black. A page that does not come is loaded again
+// Shown only once it really has content. A page that does not come is loaded again
+async function fill() {
+  await limit(ui.loadHTML(html, 'https://' + (first ? first.ip : '192.168.1.1') + '/'), 6000);
+  if (!await limit(ui.evaluateJavaScript('document.getElementById("m").innerText.length'), 3000)) throw new Error('The page is empty');
+}
 for (let k = 1; !up; k++) {
   ui = new WebView(); ui.shouldAllowRequest = guard;
   try {
-    await limit(ui.loadHTML(html, 'https://' + (first ? first.ip : '192.168.1.1') + '/'), 6000);
-    if (!await limit(ui.evaluateJavaScript('document.getElementById("m").innerText.length'), 3000)) throw new Error('The page is empty');
-    up = true;
+    await fill(); up = true;
   } catch (e) { if (k > 2) throw e; }
 }
 const closed = ui.present(true).then(() => { open = false; });
 async function serve() {
-  let quiet = 0;
+  let quiet = 0, bad = 0;
   while (open) {
-    const s = await ui.evaluateJavaScript('N.take()');
+    let s = ''; if (up) try { s = await ui.evaluateJavaScript('window.N?N.take():""'); bad = 0; } catch (e) { if (open && ++bad > 30) throw e; await wait(100); }
     if (s) { quiet = 0; for (const o of JSON.parse(s)) answer(o); } else quiet++;
     await wait(quiet < 60 ? 20 : quiet < 200 ? 60 : 200);
   }
 }
 async function answer(o) {
   let r; try { r = await ops[o.op](o.a); } catch (e) { r = { err: String(e).slice(0, 160) }; }
-  if (open) try { await ui.evaluateJavaScript('N.got(' + o.i + ',' + js(r) + ')'); } catch (e) { }
+  if (open && up) try { await ui.evaluateJavaScript('window.N&&N.got(' + o.i + ',' + js(r) + ')'); } catch (e) { }
 }
+// On a real iPhone the first opening sometimes stayed black. The page says when it has really been drawn (painted); if not, it is loaded again on screen
+async function drawn() {
+  for (let k = 0; k < 3 && open; k++) {
+    await wait(1500 + k * 1000); if (!open) return;
+    let ok = 0; try { ok = await limit(ui.evaluateJavaScript('window.painted?1:0'), 1500); } catch (e) { }
+    if (ok) return;
+    up = false; try { await fill(); } catch (e) { } up = true;
+  }
+}
+drawn();
 serve().catch((e) => { problem = String(e); });
 // This version opened and works: keep it, then look for a newer one. It is used the next time the app opens
 async function update() {

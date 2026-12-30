@@ -10,6 +10,11 @@
   function later(f, ms) { return setTimeout(f, ms); }
   function call(fn, o) { if (window[fn]) window[fn](o); }
 
+  // Nothing heavy starts before the first picture is on the screen
+  var first = []; window.painted = 0;
+  function paint() { if (window.painted) return; window.painted = 1; first.splice(0).forEach(function (f) { f(); }); }
+  (function look() { if (document.hidden || !window.innerHeight) return later(look, 100); requestAnimationFrame(function () { requestAnimationFrame(paint); }); })();
+
   // ---- the hidden router page
   var id = '', host = '', frame = null, path = '', ready = false, load = 0, fail = null, files = {}, ver = '', SYNC = ['/js/access.js', '/js/device_info.js', '/js/host_info.js'];
   try { SYNC = SYNC.concat(JSON.parse(ST.kv.sync || '[]')); } catch (e) { }
@@ -208,7 +213,7 @@
     },
     remove: function (k) { ST.routers = ST.routers.filter(function (x) { return x.id !== k; }); keep(); N('delpass', { id: k }); App.forgetPin(k); delete ST.kv['seen_' + k]; N('put', { k: 'seen_' + k, v: '' }); },
     forgetPin: function (k) { delete ST.kv['sn_' + k]; N('put', { k: 'sn_' + k, v: '' }); },
-    connect: function (k) { var x = find(k); if (!local(x.ip || '')) return; if (k !== id) { busy = false; jobOn = false; jobN++; run++; blank(); files = {}; } id = k; host = x.ip; start(); },
+    connect: function (k) { var x = find(k); if (!local(x.ip || '')) return; if (k !== id) { busy = false; jobOn = false; jobN++; run++; blank(); files = {}; } id = k; host = x.ip; if (window.painted) start(); else first.push(start); },
     signOut: function () { if (jobOn || leaving) return; leaving = true; busy = false; run++; try { if (RR()) RR().logout(); } catch (e) { } later(function () { N('nocookie', { host: host }); blank(); leaving = false; }, 4000); },
     openRouter: manual, openPage: function (h) { if (busy || jobOn || !/^[a-z_]+$/.test(h)) return; go('/html/advance.html#' + h); manual(); },
     signal: function () { return 0; }, speed: speed,

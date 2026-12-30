@@ -77,4 +77,5 @@ Never tested on a real router: Wi-Fi name and password. A safe way is to save th
 - Left out: asking each device whether it is still here, and this phone's own signal
 - Opens from the saved session without loading the router page; the page is only loaded to sign in or change something. Router scripts are kept on the phone
 - Test: `node test/iphone.js`. Opens fine on the owner's iPhone; saving changes from an iPhone is not yet tried on the real router
-- Never show the web view before its page has loaded: on a real iPhone it stayed black until the app was closed and opened again
+- The first iPhone build sometimes opened as a black screen until it was closed and opened again. Cause not known for certain. Now nothing heavy starts before the first frame is drawn, and a page that is not drawn is loaded again
+- The stand-in for Scriptable in `test/iphone.js` may only have names that are in docs.scriptable.app. An invented one (`cachesDirectory`) once passed the tests and broke on the phone

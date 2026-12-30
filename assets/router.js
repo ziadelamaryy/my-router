@@ -92,6 +92,11 @@ var R = {
     setTimeout(function () { b.click(); }, 400);
     return 'sent';
   },
+  logout: function () { // the router's own sign-out link, and its question if it asks one
+    var b = document.getElementById('signout_ctrl'); if (!b) return 'nobutton'; b.click();
+    setTimeout(function () { var y = R.q('[class*="modal" i] button,[class*="modal" i] input[type=button],[class*="modal" i] a', /^(ok|yes|confirm|log ?out|sign ?out)$/i).filter(function (e) { return e !== b; })[0]; if (y) y.click(); }, 900);
+    return 'sent';
+  },
   // ---- jobs: each one drives the router's own page. Settings are saved only when every element is found and matches.
   text: function (e) { return (e.tagName === 'INPUT' ? e.value : e.textContent || '').replace(/\s+/g, ' ').trim(); },
   q: function (sel, re) { return [].filter.call(document.querySelectorAll(sel), function (e) { return R.vis(e) && (!re || re.test(R.text(e))); }); },

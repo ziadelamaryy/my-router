@@ -109,7 +109,7 @@ public class Main extends Activity {
   }
 
   void start() {
-    if (jobOn) { h.postDelayed(new Runnable() { public void run() { start(); } }, 2000); return; } // never interrupt a save
+    if (jobOn || leaving) { h.postDelayed(new Runnable() { public void run() { start(); } }, leaving ? 500 : 2000); return; } // never interrupt a save
     boolean again = busy; // asked again while still waiting: drop the old try and load from scratch
     if (again) router.stopLoading();
     busy = true; tried = false; ticks = 0; formSeen = 0; after = 0; other = ""; last = ""; why = ""; said = ""; fail = null; run++;
@@ -150,7 +150,7 @@ public class Main extends Activity {
       }});
     }}, 1000);
   }
-  JSONObject extra; int formSeen, after; String why = "", said = "", other = "", last = "";
+  boolean leaving; JSONObject extra; int formSeen, after; String why = "", said = "", other = "", last = "";
   String sent = "";
   void done(String s, JSONArray d) {
     busy = false; run++;
@@ -256,7 +256,7 @@ public class Main extends Activity {
           if (x.getString("id").equals(k)) { found = true; o.put(n); if (!x.optString("ip").equals(ip)) e.remove("pin_" + k); } else o.put(x); }
         if (!found) o.put(n);
         if (!pass.isEmpty()) { if (keep) { e.putString("pw_" + k, enc(pass)); once.remove(k); } else once.put(k, pass); }
-        if (!keep) e.remove("pw_" + k);
+        if (!keep) { if (pass.isEmpty() && sp.contains("pw_" + k)) once.put(k, password(k)); e.remove("pw_" + k); } // still usable until the app is closed
         e.putString("routers", o.toString()).apply(); return k;
       } catch (Exception e) { return ""; }
     }
@@ -264,6 +264,12 @@ public class Main extends Activity {
       JSONArray a = list(), o = new JSONArray(); for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optString("id").equals(k)) o.put(a.optJSONObject(i));
       once.remove(k); sp.edit().putString("routers", o.toString()).remove("pw_" + k).remove("pin_" + k).remove("kv_seen_" + k).apply();
     }
+    /** Closes the session on the router, so someone else can use it. The saved sign-in stays. */
+    @JavascriptInterface public void signOut() { h.post(new Runnable() { public void run() {
+      if (jobOn || leaving) return;
+      once.remove(id); leaving = true; busy = false; run++; extra = null; router.evaluateJavascript(js + ";R.logout()", null);
+      h.postDelayed(new Runnable() { public void run() { CookieManager.getInstance().removeAllCookies(null); router.loadUrl("about:blank"); leaving = false; } }, 4000);
+    }}); }
     @JavascriptInterface public void forgetPin(String k) { sp.edit().remove("pin_" + k).apply(); }
     @JavascriptInterface public void connect(final String k) { h.post(new Runnable() { public void run() {
       JSONObject x = find(k); if (!local(x.optString("ip"))) return;

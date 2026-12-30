@@ -17,6 +17,7 @@ for mark, value in [
     ('/*VERSION*/', re.search(r'versionName="([^"]+)"', r('../AndroidManifest.xml'))[1]),
     ('/*ICONS*/', r('icons.txt').strip()),
     ('/*TEXT*/', r('text.js')),
+    ('/*LOGIN*/', r('login.js')),
     ('/*APP*/', r('app.js')),
 ]:
     page = page.replace(mark, value, 1)

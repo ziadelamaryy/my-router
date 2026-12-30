@@ -12,6 +12,15 @@ Read this first when continuing work on the app. It holds what was decided and w
 - Left out on purpose: app lock, data usage, QR as a main feature, automatic restart, guest network, upload limits, changing the router page password
 - Never touch Restore or Upgrade on the router
 
+## One repository for Android and iPhone
+
+- All code for both lives here. Never split it into a second source repository
+- The screens (`ui/`) and the steps on the router (`assets/router.js`) are shared: one change reaches both. Only `src/` is Android's own and only `ios/` is iPhone's own
+- One version number for both, from `AndroidManifest.xml`. Every update is made and tested for both, then released together
+- Claude makes the changes, runs the tests, updates these notes and pushes. The owner approves the design and tries it on the phones
+- Before a release run `test/ui.js`, `test/signin.js`, `test/router-jobs.js`, `test/jobs.js` and `test/iphone.js`
+- Still open: iPhones cannot download from a private repository, so the built iPhone file needs a public address before updates can arrive by themselves. It must not show the owner's name. Until then `My Router.scriptable` is sent by hand
+
 ## Signing in and out
 
 - Every saved router is an equal card with its own button (`ui/login.js`). User and password fields open inside a card only when they are wrong or the pencil is tapped

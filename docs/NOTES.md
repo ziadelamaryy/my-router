@@ -20,7 +20,7 @@ Read this first when continuing work on the app. It holds what was decided and w
 - Claude makes the changes, runs the tests, updates these notes and pushes. The owner approves the design and tries it on the phones
 - Before a release run `test/ui.js`, `test/signin.js`, `test/router-jobs.js`, `test/jobs.js` and `test/iphone.js`
 - The owner agreed to a public repository on his own profile. His name must not appear in the code or the app
-- iPhone updates: every push rebuilds `my-router.js` and `iphone.json` on the latest release. An installed copy checks them after opening, downloads a newer build and uses it the next time. A build that fails to open is dropped (`ios/native.js`). The repository was made public on 2026-12-30, so this works now
+- iPhone updates: every push rebuilds `my-router.js` and `iphone.json` on the latest release. An installed copy checks them after opening, downloads a newer build and uses it the next time. A build that fails to open is dropped (`ios/native.js`). The repository was made public on 2026-12-30, so this works now. Confirmed on the owner's iPhone: it went from build 1 to 108 by itself. The download starts 8 seconds after opening, so an app closed too soon gets it later
 - Android does not update by itself yet
 
 ## Signing in and out

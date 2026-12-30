@@ -22,7 +22,7 @@ jobs:
         run: |
           python3 ui/build.py
           node ios/build.js
-          for t in ui signin router-jobs iphone; do
+          for t in ui signin router-jobs update iphone; do
             node "test/$t.js" | tee "/tmp/$t.log"
             if [ "${PIPESTATUS[0]}" != 0 ] || grep -qE '^(FAIL|ERR|BAD)' "/tmp/$t.log"; then exit 1; fi
           done
@@ -49,7 +49,7 @@ jobs:
           if [ "$HAS_KEY" != true ]; then echo "No signing key"; exit 0; fi
           if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already released"; exit 0; fi
           cp out/MyRouter.apk "MyRouter-$v.apk"
-          gh release create "v$v" "MyRouter-$v.apk" --target "$GITHUB_SHA" --title "My Router $v" --generate-notes
+          gh release create "v$v" "MyRouter-$v.apk" out/android.json --target "$GITHUB_SHA" --title "My Router $v" --generate-notes
       # iPhones look for a newer build number here each time the app opens, so every push reaches them
       - name: iPhone files
         env:

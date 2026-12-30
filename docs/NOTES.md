@@ -64,4 +64,5 @@ Never tested on a real router: Wi-Fi name and password. A safe way is to save th
 - "The Internet connection appears to be offline" means the Local Network permission is off for Scriptable
 - The certificate cannot be compared, so the router's serial number is
 - Left out: asking each device whether it is still here, and this phone's own signal
-- Test: `JQ=path/to/jquery.js node test/iphone.js`. Signing in and saving are not yet tried on the real router from an iPhone
+- Opens from the saved session without loading the router page; the page is only loaded to sign in or change something. Router scripts are kept on the phone
+- Test: `JQ=path/to/jquery.js node test/iphone.js`. Opens fine on the owner's iPhone; saving changes from an iPhone is not yet tried on the real router

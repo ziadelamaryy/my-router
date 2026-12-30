@@ -11,13 +11,20 @@
   function call(fn, o) { if (window[fn]) window[fn](o); }
 
   // ---- the hidden router page
-  var id = '', host = '', frame = null, path = '', ready = false, load = 0, fail = null, files = {}, SYNC = ['/js/access.js', '/js/device_info.js', '/js/host_info.js'];
+  var id = '', host = '', frame = null, path = '', ready = false, load = 0, fail = null, files = {}, ver = '', SYNC = ['/js/access.js', '/js/device_info.js', '/js/host_info.js'];
   try { SYNC = SYNC.concat(JSON.parse(ST.kv.sync || '[]')); } catch (e) { }
-  function http(o) { o.host = host; return N('http', o); }
+  // Once the device list has come, everything else that is about to be asked for is fetched together instead of one after the other
+  var pre = {}, MORE = ['ntwk/dslinfo', 'system/deviceinfo', 'system/loginfo', 'ntwk/macfilter', 'ntwk/wlanfilter?frequency=2.4GHz', 'system/diagnose_wlan_basic?type=1', 'ntwk/ethwaninfo', 'ntwk/wlanwps?frequency=2.4GHz', 'ntwk/WlanBasic'];
+  function http(o) {
+    o.host = host; var k = o.m === 'GET' && pre[o.u]; if (k) { delete pre[o.u]; if (Date.now() - k.at < 8000) return k.p; }
+    var p = N('http', o);
+    if (busy && o.m === 'GET' && o.u === '/api/system/HostInfo') p.then(function (r) { if (busy && /MACAddress/.test(r.t || '')) MORE.forEach(function (x) { var u = '/api/' + x; pre[u] = { at: Date.now(), p: N('http', { m: 'GET', u: u, host: host }) }; }); });
+    return p;
+  }
   function strip(u) { return u.replace(/^https:\/\/[^\/]+/, '').replace(/[?#].*$/, ''); }
   async function file(u) { // the router's own scripts and styles, asked for once
     var k = strip(u); if (files[k] !== undefined) return files[k];
-    var r = await http({ m: 'GET', u: u }); if (r.err || r.st !== 200) throw r.err || r.st;
+    var r = await N('file', { host: host, u: u, v: ver }); if (r.err || r.st !== 200) throw r.err || r.st;
     return files[k] = r.t;
   }
   function X(win) { // stands in for XMLHttpRequest inside the router page
@@ -54,7 +61,7 @@
     if (n !== load) return;
     if (r.err || r.st >= 500) { fail = 'offline'; WHY0 = String(r.err || r.st); return; }
     var at = (r.url ? r.url.replace(/^https?:\/\/[^\/]+/, '') : '') || p.replace(/#.*$/, ''), h = r.t.replace(/<\!--[\s\S]*?-->/g, ''), jobs = [];
-    var js = {}, css = {};
+    var js = {}, css = {}; ver = (/\.js[^"'?]*\?([^"']+)/.exec(h) || [])[1] || '';
     h.replace(/<script[^>]*\ssrc=["']([^"']+)["'][^>]*>/gi, function (m, u) { js[u] = 1; }); h.replace(/<link[^>]*\shref=["']([^"']+\.c(?:ss|gz)[^"']*)["'][^>]*>/gi, function (m, u) { css[u] = 1; });
     var abs = function (u) { return u.charAt(0) === '/' ? u : '/' + u.replace(/^(\.\.?\/)+/, ''); };
     Object.keys(js).concat(Object.keys(css), SYNC).forEach(function (u) { jobs.push(file(abs(u)).catch(function () { })); });
@@ -87,9 +94,11 @@
   function start() {
     if (jobOn || leaving) return later(start, leaving ? 500 : 2000);
     var again = busy; busy = true; tried = false; ticks = seen = after = 0; other = last = why = said = WHY0 = ''; fail = null; var n = ++run;
-    if (again || !frame) go('/'); check(n); tick(n);
+    // An open session answers at once, without the router's page. The page is opened only to sign in or to change something
+    var c = check(n); quick().read().then(async function (o) { await c; if (n === run && busy) fail ? done(fail) : done('ok', o); }, function () { if (n === run && busy) { if (again || !frame) go('/'); tick(n); } });
     later(function () { if (n === run && busy) { blank(); done(gave()); } }, 45000);
   }
+  function quick() { return new Function('XMLHttpRequest', 'window', RJS + ';return R')(X({ document: document }), {}); }
   // The certificate cannot be compared here, so the serial number the router shows before sign-in is
   async function check(n) {
     sn = ''; var r = await http({ m: 'GET', u: '/api/system/deviceinfo' }), s = (/"SerialNumber"\s*:\s*"([^"]+)"/.exec(r.t || '') || [])[1]; if (n !== run) return;
@@ -101,19 +110,19 @@
   function tick(n) { later(function () {
     if (n !== run || !busy) return;
     if (fail) { var f = fail; if (f !== 'offline') blank(); return done(f); }
-    if (++ticks > 38) return done(gave());
+    if (++ticks > 95) return done(gave());
     if (!ready || !RR()) return tick(n);
     try {
       var o = JSON.parse(RR().probe());
       if (o.s === 'ok') return done('ok', o);
       if (o.s !== 'busy') last = o.s;
-      if (o.s === 'wait' && ticks === 12 && !tried) go('/');
+      if (o.s === 'wait' && ticks === 30 && !tried) go('/');
       if (tried) { said = o.m || said; why = 'data ' + (o.e || o.s); }
-      if (tried && o.s === 'login' && ++after >= (said ? 5 : 8)) return done('login');
-      if (o.s === 'login' && !tried && checked === n && ++seen >= 2) { tried = true; ticks = 10; sign(); } // one attempt only, so a wrong password never locks the router
+      if (tried && o.s === 'login' && ++after >= (said ? 12 : 20)) return done('login');
+      if (o.s === 'login' && !tried && checked === n && ++seen >= 3) { tried = true; ticks = 25; sign(); } // one attempt only, so a wrong password never locks the router
     } catch (e) { }
     tick(n);
-  }, 1000); }
+  }, 400); }
   function sign() { return N('pass', { id: id }).then(function (p) { try { if (RR()) RR().login(find(id).user || '', p || ''); } catch (e) { } }); }
 
   // ---- jobs on the router's own pages (router.js)
@@ -130,7 +139,7 @@
   function jobTick(name, a, n, k, begun) { later(function () {
     if (n !== jobN) return;
     if (!begun && fail) return endJob(name, 'offline');
-    if (k > 85) return endJob(name, begun ? 'unsure' : 'offline');
+    if (k > 170) return endJob(name, begun ? 'unsure' : 'offline');
     if (!RR() || !ready) return jobTick(name, a, n, k + 1, begun);
     try {
       var o = JSON.parse(RR().run(n, name, a, begun)), s = o.s;
@@ -139,7 +148,7 @@
       return jobTick(name, a, n, k + 1, true);
     } catch (e) { }
     jobTick(name, a, n, k + 1, begun);
-  }, 1000); }
+  }, 500); }
 
   // ---- the router's own page, shown full size
   function manual() { isManual = true; document.documentElement.classList.add('man'); if (!frame) go('/'); manualLogin(0, 0); }

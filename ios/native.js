@@ -2,6 +2,7 @@
 const VERSION = "__VERSION__", PAGE = "__PAGE__";
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const fm = FileManager.local(), file = fm.joinPath(fm.documentsDirectory(), 'my-router.json');
+const box = fm.joinPath(fm.cachesDirectory(), 'my-router'); if (!fm.fileExists(box)) fm.createDirectory(box, true);
 let db = { kv: {}, routers: [] };
 try { if (fm.fileExists(file)) db = Object.assign(db, JSON.parse(fm.readString(file))); } catch (e) { }
 const store = () => fm.writeString(file, JSON.stringify(db));
@@ -32,6 +33,14 @@ const ops = {
     if (text(c) !== before) Keychain.set(key('c' + a.host), JSON.stringify(c));
     return { st: s.statusCode, t: t || '', h: s.headers || {}, url: s.url || '' };
   },
+  // The router's own scripts never change until its software does: kept on the phone
+  async file(a) {
+    const f = fm.joinPath(box, (a.host + a.u + a.v).replace(/[^A-Za-z0-9]+/g, '-').slice(-180));
+    if (a.v && fm.fileExists(f)) return { st: 200, t: fm.readString(f) };
+    const r = await ops.http({ m: 'GET', host: a.host, u: a.u });
+    if (a.v && r.st === 200 && r.t && !/^\s*<(!doctype|html)/i.test(r.t)) fm.writeString(f, r.t);
+    return r;
+  },
   async pass(a) { return once[a.id] || (Keychain.contains(key(a.id)) ? Keychain.get(key(a.id)) : ''); },
   async setpass(a) {
     const k = key(a.id), old = Keychain.contains(k) ? Keychain.get(k) : '';
@@ -55,15 +64,15 @@ ui.shouldAllowRequest = (r) => {
 };
 const first = db.routers.filter((x) => local(x.ip))[0];
 const state = js({ kv: db.kv, routers: db.routers, ua: UA }).replace(/</g, '\\u003c');
-await ui.loadHTML(PAGE.replace('"__STATE__"', () => state), 'https://' + (first ? first.ip : '192.168.1.1') + '/');
-up = true;
-const closed = ui.present(true).then(() => { open = false; });
+const loading = ui.loadHTML(PAGE.replace('"__STATE__"', () => state), 'https://' + (first ? first.ip : '192.168.1.1') + '/');
+const closed = ui.present(true).then(() => { open = false; }); // on screen at once, filled a moment later
+await loading; up = true;
 async function serve() {
   let quiet = 0;
   while (open) {
     const s = await ui.evaluateJavaScript('N.take()');
     if (s) { quiet = 0; for (const o of JSON.parse(s)) answer(o); } else quiet++;
-    await wait(quiet < 40 ? 50 : 200);
+    await wait(quiet < 60 ? 20 : quiet < 200 ? 60 : 200);
   }
 }
 async function answer(o) {

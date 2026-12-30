@@ -12,6 +12,10 @@ Read this first when continuing work on the app. It holds what was decided and w
 - Left out on purpose: app lock, data usage, QR as a main feature, automatic restart, guest network, upload limits, changing the router page password, iPhone version
 - Never touch Restore or Upgrade on the router
 
+## Signing out
+
+Sign out (last row in settings) closes the router's session and stops the automatic sign-in. The username and password stay saved, so one tap signs in again. The saved password is never handed to the interface, only shown as dots.
+
 ## Making a new version
 
 1. Change the files in `ui/`, `assets/router.js` or `src/`
@@ -37,4 +41,4 @@ Release certificate SHA-256: `564c60c0b34ca537a0047c1ff7815562cb21d268f7a01a72a9
 
 Sign-in, device list, line data, device activity, speed test, channel scan, router name change, block and allow.
 
-Tested on a fake router only: allowed devices only, internet hours, channel change, Wi-Fi name and password, WPS, restart.
+Tested on a fake router only: allowed devices only, internet hours, channel change, Wi-Fi name and password, WPS, restart, sign out (1.3).

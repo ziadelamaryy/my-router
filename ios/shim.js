@@ -216,6 +216,7 @@
     connect: function (k) { var x = find(k); if (!local(x.ip || '')) return; if (k !== id) { busy = false; jobOn = false; jobN++; run++; blank(); files = {}; } id = k; host = x.ip; if (window.painted) start(); else first.push(start); },
     signOut: function () { if (jobOn || leaving) return; leaving = true; busy = false; run++; try { if (RR()) RR().logout(); } catch (e) { } later(function () { N('nocookie', { host: host }); blank(); leaving = false; }, 4000); },
     openRouter: manual, openPage: function (h) { if (busy || jobOn || !/^[a-z_]+$/.test(h)) return; go('/html/advance.html#' + h); manual(); },
+    updCheck: function () { N('update').then(function (r) { call('onUpd', r); }); },
     signal: function () { return 0; }, speed: speed,
     job: function (name, a) { if (PAGE[name]) job(name, JSON.parse(a)); },
     copy: function (x) { N('copy', { t: x }); }, share: function (x) { if (navigator.share) navigator.share({ text: x }).catch(function () { }); else N('copy', { t: x }); },

@@ -12,7 +12,7 @@ const css = `<style>
 .man #rbox{inset:52px auto 0 0;width:100vw;overflow:auto;opacity:1;pointer-events:auto;z-index:100;background:#fff}
 </style>`;
 const page = rd('assets/index.html')
-  .replace("var VER='" + version + "'", "var VER='" + version + ' (' + build + ")'")
+  .replace("var VER='" + version + "'", "window.BUILD=" + build + ";var VER='" + version + "'")
   .replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1"')
   .replace('</head>', () => css + '</head>')
   .replace('<main id="m">', () => '<div id="rbox" dir="ltr"></div><button id="rback" onclick="closeManual()">رجوع للتطبيق / Back to app</button><script>' + shim + '</script><main id="m">');

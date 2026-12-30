@@ -69,6 +69,7 @@ const ops = {
   async put(a) { if (a.v === '') delete db.kv[a.k]; else db.kv[a.k] = a.v; store(); },
   async routers(a) { db.routers = a.l; store(); },
   async copy(a) { Pasteboard.copy(a.t); },
+  async update() { return update(); },
   async settings() { Safari.open('App-prefs:WIFI'); }
 };
 
@@ -120,18 +121,24 @@ async function answer(o) {
   if (open && up) try { await ui.evaluateJavaScript('window.N&&N.got(' + o.i + ',' + js(r) + ')'); } catch (e) { }
 }
 serve().catch((e) => { problem = String(e); });
-// This version opened and works: keep it, then look for a newer one. It is used the next time the app opens
-async function update() {
-  await wait(8000); if (!open || !up || !await ui.evaluateJavaScript('document.getElementById("m").innerText.length')) return;
-  const m = saved(); if (m && m.build === BUILD && m.tries) { m.tries = 0; fm.writeString(upd('json'), js(m)); }
+// Looks for a newer build and keeps it for the next opening. Asked for by the page as soon as its data is on screen, or when the user asks
+let running = null;
+const update = () => running || (running = look().catch((e) => ({ s: 'noinfo', why: String(e).slice(0, 160) })).then((r) => { running = null; return r; }));
+async function look() {
+  if (!UPDATES) return { s: 'none' };
+  const m = saved(); if (m && m.build === BUILD && m.tries) { m.tries = 0; fm.writeString(upd('json'), js(m)); } // this build opened and works
   const get = (f) => { const r = new Request(UPDATES + f); r.timeoutInterval = 60; return r; };
-  const n = await get('iphone.json').loadJSON();
-  if (!(n.build > BUILD) || m && m.build >= n.build) return;
+  const n = await get('iphone.json').loadJSON(), v = n.version || '';
+  if (!(n.build > BUILD)) return { s: 'none' };
+  if (m && m.build >= n.build) return { s: m.tries < 2 ? 'ready' : 'none', v: v };
+  if (open && up) ui.evaluateJavaScript('window.onUpd&&onUpd(' + js({ s: 'load', v: v }) + ')').catch(() => { });
   const t = await get('my-router.js').loadString();
-  if (t.length !== n.size || !t.trim().endsWith('// end ' + n.build)) return; // incomplete, or a page saying something else
+  if (t.length !== n.size || !t.trim().endsWith('// end ' + n.build)) throw new Error('incomplete'); // or a page saying something else
   fm.writeString(upd('js'), t); fm.writeString(upd('json'), js({ build: n.build, tries: 0 }));
+  return { s: 'ready', v: v };
 }
-if (UPDATES) update().catch(() => { });
+// Also when signing in never works, because the fix for that arrives this way
+wait(20000).then(() => { if (open && up) update(); });
 await closed;
 if (REPORT && !touched) { // closed without being touched: probably the black page
   const a = new Alert(); a.title = 'الصفحة كانت سودا؟'; a.message = 'لو أيوه، انسخ التقرير وابعته في الشات'; a.addAction('انسخ التقرير'); a.addCancelAction('لا، كانت تمام');

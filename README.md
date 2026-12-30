@@ -1,6 +1,6 @@
 # My Router
 
-A small Android app (Arabic and English) that controls a Huawei DG8045 router from a phone on the same Wi-Fi.
+A small app for Android and iPhone (Arabic and English) that controls a Huawei DG8045 router from a phone on the same Wi-Fi.
 
 **Works with the Huawei DG8045 only** (tested on Vodafone Egypt firmware V100R018C55B518). Other models are recognised and refused. This project is not affiliated with Huawei or Vodafone.
 
@@ -15,14 +15,25 @@ A small Android app (Arabic and English) that controls a Huawei DG8045 router fr
 
 ## Privacy
 
-- The app talks to private network addresses only, except for the speed test, which you start yourself
-- Router sign-in details are encrypted on the phone with Android Keystore
-- The router's certificate is remembered on first use, and a changed one is reported
+- The app talks to private network addresses only, except for the speed test, which you start yourself, and the iPhone update check
+- The router password is kept in Android Keystore or the iPhone Keychain
+- Android remembers the router's certificate and reports a changed one. On iPhone the router's serial number is compared instead
+- The iPhone version asks GitHub for updates when it opens
 - No accounts, ads or analytics
 
 ## Install
 
-Download the APK from the latest release and open it on an Android 6 or newer phone. Sign in with the router page's username and password, which are not the Wi-Fi password.
+Sign in with the router page's username and password, which are not the Wi-Fi password.
+
+**Android 6 or newer:** download the APK from the [latest release](https://github.com/ziadelamaryy/my-router/releases/latest) and open it.
+
+**iPhone:**
+
+1. Install the free [Scriptable](https://apps.apple.com/us/app/scriptable/id1405459188) app
+2. Download [MyRouter.scriptable](https://github.com/ziadelamaryy/my-router/releases/latest/download/MyRouter.scriptable) and open it with Scriptable
+3. On the router's Wi-Fi, run My Router and allow Local Network when asked
+
+The iPhone version updates itself: a new version is downloaded in the background and used the next time it opens.
 
 ## Build
 
@@ -41,7 +52,8 @@ This signs with a throwaway key. To sign a release, keep your own key outside th
 
 - `ui/`: the interface. `ui/build.py` joins it into `assets/index.html` and draws the icons
 - `assets/router.js`: works the router's own pages
-- `src/`: sign-in, certificate check, storage, speed test
+- `src/`: Android only: sign-in, certificate check, storage, speed test
+- `ios/`: iPhone only. `node ios/build.js` builds it, after `python3 ui/build.py`
 - `docs/NOTES.md`: decisions, router facts and how to release
 - `test/`: Playwright tests against a fake router. Run from the root, like `node test/ui.js`
 

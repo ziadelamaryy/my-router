@@ -229,6 +229,19 @@ public class Main extends Activity {
     try { ui.evaluateJavascript("onJob(" + (o == null ? new JSONObject() : o).put("job", name).put("s", s).toString().replace("\u2028", "").replace("\u2029", "") + ")", null); } catch (JSONException e) { }
   }
 
+  /** The router signs out by itself after a few quiet minutes. If its form is what opens, sign in once instead of asking the user. */
+  void manualLogin(final int n, final int seen) { h.postDelayed(new Runnable() { public void run() {
+    if (!isManual || n > 12) return;
+    String u = router.getUrl(); if (u == null || !u.startsWith(base) || router.getProgress() < 100) { manualLogin(n + 1, 0); return; }
+    router.evaluateJavascript("(function(){" + js + ";return R.pass()?1:0})()", new ValueCallback<String>() { public void onReceiveValue(String v) {
+      if (!isManual) return;
+      if (!"1".equals(v)) { manualLogin(n + 1, 0); return; }
+      if (seen < 1) { manualLogin(n + 1, seen + 1); return; }
+      String p = password(id); if (p.isEmpty()) return;
+      router.evaluateJavascript(js + ";R.login(" + JSONObject.quote(find(id).optString("user")) + "," + JSONObject.quote(p) + ")", null);
+    }});
+  }}, 700); }
+
   void closeManual() {
     isManual = false; manual.setAlpha(0); ui.setVisibility(View.VISIBLE);
     ui.evaluateJavascript("refresh()", null);
@@ -277,7 +290,7 @@ public class Main extends Activity {
       id = k; host = x.optString("ip"); base = "https://" + host + "/"; start();
     }}); }
     @JavascriptInterface public void openPage(final String hash) { if (!hash.matches("[a-z_]+")) return; h.post(new Runnable() { public void run() { if (busy || jobOn) return; router.loadUrl(base + "html/advance.html?" + System.currentTimeMillis() + "#" + hash); openRouter(); } }); }
-    @JavascriptInterface public void openRouter() { h.post(new Runnable() { public void run() { String u = router.getUrl(); if (u == null || !u.startsWith(base)) router.loadUrl(base); isManual = true; manual.setAlpha(1); ui.setVisibility(View.GONE); } }); }
+    @JavascriptInterface public void openRouter() { h.post(new Runnable() { public void run() { String u = router.getUrl(); if (u == null || !u.startsWith(base)) router.loadUrl(base); isManual = true; manual.setAlpha(1); ui.setVisibility(View.GONE); manualLogin(0, 0); } }); }
     /** Signal of this phone as Android measures it, 0 when unknown. */
     @JavascriptInterface public int signal() { try { WifiInfo i = wm.getConnectionInfo(); int v = i == null ? 0 : i.getRssi(); return v < 0 && v > -120 ? v : 0; } catch (Exception e) { return 0; } }
     @JavascriptInterface public void alive(String json) {

@@ -103,6 +103,12 @@ var R = {
   id: function (i) { var e = document.getElementById(i); return e && R.vis(e) ? e : null; },
   w: function (ms) { return new Promise(function (k) { setTimeout(k, ms); }); },
   until: async function (f, ms) { for (var t0 = Date.now(); ; ) { var v = null; try { v = await f(); } catch (e) {} if (v) return v; if (Date.now() - t0 >= ms) return null; await R.w(300); } },
+  // The OK of a question the router asks, and the words of that question
+  ask: function () {
+    var b = R.q('button,input[type=button],input[type=submit],a,span,div', /^ok$/i).pop(); if (!b) return null;
+    var m = b; while (m.parentElement && m.parentElement !== document.body && R.text(m).length < 12) m = m.parentElement;
+    return { ok: b, text: R.text(m) };
+  },
   open: async function (i) { var h = await R.until(function () { return R.id(i); }, 15000); if (!h) throw 'nopage'; if (!/_data$/.test(h.getAttribute('href') || '')) h.click(); await R.w(1200); },
   jobs: {
     // mode all | deny | allow, macs = the full list for that mode
@@ -142,13 +148,13 @@ var R = {
     channel: async function (a) {
       await R.open('wlan_ss_title_ctrl');
       var s = await R.until(function () { return R.id('channel24g_ctrl'); }, 6000), save = R.id('SendSettings_submitbutton'); if (!s) throw 'nochannel'; if (!save) throw 'nosave';
-      var i = [].map.call(s.options, R.text).indexOf(String(a.ch)); if (i < 0 || s.disabled) throw 'nochannel';
+      var i = [].map.call(s.options, R.text).indexOf(a.ch === 'auto' ? 'Auto' : String(a.ch)); if (i < 0 || s.disabled) throw 'nochannel';
       if (s.selectedIndex === i) return { s: 'same' };
       s.selectedIndex = i; var e = document.createEvent('HTMLEvents'); e.initEvent('change', true, true); s.dispatchEvent(e); await R.w(700);
-      s = R.id('channel24g_ctrl'); if (!s || R.text(s.options[s.selectedIndex]) !== String(a.ch)) throw 'mismatch';
+      s = R.id('channel24g_ctrl'); if (!s || s.selectedIndex !== i) throw 'mismatch';
       save.click(); await R.w(3000);
       if (R.q('.modal-confirm').length) return { s: 'confirm' };
-      var ok = await R.until(async function () { return (await R.get('/api/system/diagnose_wlan_basic?type=1')).Channel === a.ch; }, 50000);
+      var ok = await R.until(async function () { var b = await R.get('/api/system/diagnose_wlan_basic?type=1'), au = /^(true|1)$/i.test(String(b.AutoChannelEnable)); return a.ch === 'auto' ? au : !au && +b.Channel === a.ch; }, 50000);
       return { s: ok ? 'ok' : 'unsure' };
     },
     // The name of one device in the router's own list
@@ -174,14 +180,16 @@ var R = {
       R.id('AllSsidSettings_submitbutton').click(); await R.w(1500);
       return { s: R.q('.modal-confirm').length ? 'confirm' : 'sent' };
     },
+    // This page has no Save: ticking the box is the save. The Wi-Fi blinks, so the router is asked until it says the new state
     wps: async function (a) {
       await R.open('wa_wps_title_ctrl');
-      var c = await R.until(function () { return document.getElementById('wa_wps_status_ctrl'); }, 6000), save = R.id('wps_postdata');
-      if (!c || c.type !== 'checkbox') throw 'nofield'; if (!save) throw 'nosave';
+      var c = await R.until(function () { return document.getElementById('wa_wps_status_ctrl'); }, 6000);
+      if (!c || c.type !== 'checkbox') throw 'nofield';
       if (c.checked === a.on) return { s: 'already' };
-      c.click(); await R.w(500); if (document.getElementById('wa_wps_status_ctrl').checked !== a.on) throw 'mismatch';
-      save = R.id('wps_postdata'); if (!save) throw 'nosave'; save.click(); await R.w(1500);
-      return { s: R.q('.modal-confirm').length ? 'confirm' : 'sent' };
+      c.click(); await R.w(1500);
+      if (R.ask()) return { s: 'confirm' };
+      var ok = await R.until(async function () { return !!(await R.get('/api/ntwk/wlanwps?frequency=2.4GHz')).WpsEnable === a.on; }, 40000);
+      return { s: ok ? 'ok' : 'unsure' };
     },
     timeadd: async function (a) {
       var P = 'macfilter_view_data_list_multiedit_', hm = /^([01]\d|2[0-3]):[0-5]\d$/, hosts = await R.get('/api/system/HostInfo'), h = hosts.filter(function (x) { return x.MACAddress.toUpperCase() === a.mac; })[0];
@@ -216,10 +224,11 @@ var R = {
       var b = await R.until(function () { return R.id('rebootId'); }, 15000); if (!b) throw 'nopage';
       if (!/restart|reboot/i.test(R.text(b)) || /restore|factory|default/i.test(R.text(b))) throw 'nofield';
       b.click();
-      var c = await R.until(function () { return R.q('.modal-confirm')[0]; }, 5000);
-      if (c) { var m = c; while (m.parentElement && m.parentElement !== document.body && !/restart|reboot/i.test(m.textContent)) m = m.parentElement;
-        if (!/restart|reboot/i.test(m.textContent) || /factory|restore|default settings/i.test(m.textContent)) throw 'confirm'; await R.w(300); c.click(); }
-      await R.w(1500); return { s: 'sent' };
+      var c = await R.until(R.ask, 6000); if (!c || !/restart|reboot/i.test(c.text) || /factory|restore|default settings/i.test(c.text)) throw 'confirm';
+      await R.w(300); c.ok.click();
+      // Sent only once the router really stops answering
+      var gone = await R.until(async function () { try { await R.get('/api/system/deviceinfo'); return false; } catch (e) { return e === 'noanswer'; } }, 30000);
+      return { s: gone ? 'sent' : 'unsure' };
     }
   },
   // Called again and again with the same number; starts the job once and reports how it is going

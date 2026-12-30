@@ -43,10 +43,16 @@ Release certificate SHA-256: `564c60c0b34ca537a0047c1ff7815562cb21d268f7a01a72a9
 ## Tested on a real router
 
 - 1.1: device list, line data, device activity, speed test, channel scan, router name change, block and allow
-- 1.4: internet hours (chosen weekdays, added, read back and deleted), sign out, sign in with the saved details. None of these interrupts the Wi-Fi
+- 1.4: internet hours, sign out and in, allowed devices only, adding a device while locked, channel change
 
-Tested on a fake router only, because they do or may interrupt the Wi-Fi: allowed devices only, channel change, Wi-Fi name and password, WPS, restart.
+Fixed in 1.5 after failing on the real router, and tested on the fake one only so far: restart, WPS on and off, automatic channel, signing in by itself on the router's page.
 
-## To do
+Never tested on a real router: Wi-Fi name and password. A safe way is to save the current password again.
 
-- On a device that already has internet hours, the hours button opens a blank new one. It should show the existing one, with delete
+## Learned while testing 1.4
+
+- WPS has no Save button: ticking the box saves at once
+- Reboot asks "reboot the device?" and its OK button does not have the class `modal-confirm`, unlike the scan question
+- The channel list has `Auto`; choosing a number turns automatic off
+- The router signs the app out after a few quiet minutes
+- Changing the filter, the channel or WPS makes the Wi-Fi blink and it comes back within a minute

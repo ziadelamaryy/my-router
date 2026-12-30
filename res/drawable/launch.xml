@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/bg"/>
+  <item><bitmap android:src="@mipmap/icon_plain" android:gravity="center"/></item>
+</layer-list>

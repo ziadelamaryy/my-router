@@ -1,0 +1,8 @@
+{
+  "name": "my-router",
+  "private": true,
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "6.0.0",
+    "playwright": "^1.0.0"
+  }
+}

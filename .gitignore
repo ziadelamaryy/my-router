@@ -1,0 +1,11 @@
+out/
+assets/index.html
+res/mipmap-xxxhdpi/
+*.keystore
+*.jks
+*.p12
+*.apk
+*.idsig
+node_modules/
+__pycache__/
+package-lock.json

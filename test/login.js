@@ -1,0 +1,8 @@
+// Same decisions as Main.tick(), against a replica of the sign-in page
+const {chromium}=require('playwright'),fs=require('fs');const js=fs.readFileSync('assets/router.js','utf8');
+(async()=>{const b=await chromium.launch();for(const [name,o] of Object.entries({'session still open, form shown':{open:1},'normal sign in':{},'button works only after 1.5 s':{slow:1500},'someone else signed in':{other:1}})){
+const c=await b.newContext({ignoreHTTPSErrors:true});let auth=!!o.open,posts=0;await c.route('**/*',r=>{const p=new URL(r.request().url()).pathname;if(p==='/login'){posts++;if(!o.other)auth=true;return r.fulfill({body:o.other?'no':'ok'})}
+if(p.startsWith('/api/'))return r.fulfill({body:!auth?'<html>login</html>':/HostInfo/.test(p)?'while(1); /*[{"MACAddress":"AA:01","Active":true}]*/':'while(1); /*{}*/'});
+r.fulfill({contentType:'text/html',body:`<div id=f><input id=index_username type=text><input id=password type=password><div id=loginbtn onclick="go()">Log In</div></div><div class=error_info id=er></div><script>const T=Date.now();function go(){if(Date.now()-T<${o.slow||0})return;fetch('/login',{method:'POST',body:index_username.value+password.value}).then(r=>r.text()).then(x=>{if(x==='ok')f.remove();else er.textContent='Another user has logged in. Try again later.'})}</script>`})});
+const p=await c.newPage();await p.goto('https://192.168.1.1/');let tried=false,seen=0,s,k=0,said='';for(;k<20;k++){await p.waitForTimeout(1000);s=JSON.parse(await p.evaluate(js+';R.probe()'));if(s.s==='ok')break;if(tried)said=s.m||said;if(s.s==='login'&&!tried&&++seen>=2){tried=true;await p.evaluate(js+";R.login('u','p')")}}
+console.log(name,'→',s.s,'after',k+1,'s, sign-ins sent',posts,said?'| shown: '+said:'');await c.close()}await b.close()})()

@@ -17,7 +17,7 @@ const page = rd('assets/index.html')
   .replace('</head>', () => css + '</head>')
   .replace('<main id="m">', () => '<div id="rbox" dir="ltr"></div><button id="rback" onclick="closeManual()">رجوع للتطبيق / Back to app</button><script>' + shim + '</script><main id="m">');
 if (!page.includes('id="rbox"') || !page.includes('maximum-scale')) throw 'index.html changed';
-const code = rd('ios/native.js').replace('"__VERSION__"', () => JSON.stringify(version)).replace('"__BUILD__"', build).replace('__BUILDN__', build).replace('"__UPDATES__"', () => JSON.stringify(updates)).replace('"__PAGE__"', () => JSON.stringify(page).replace(/\u2028|\u2029/g, ''));
+const code = rd('ios/native.js').replace('"__VERSION__"', () => JSON.stringify(version)).replace('"__BUILD__"', build).replace('"__REPORT__"', process.env.REPORT ? 'true' : 'false').replace('__BUILDN__', build).replace('"__UPDATES__"', () => JSON.stringify(updates)).replace('"__PAGE__"', () => JSON.stringify(page).replace(/\u2028|\u2029/g, ''));
 const out = path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'my-router.js'), code);
 fs.writeFileSync(path.join(out, 'iphone.json'), JSON.stringify({ build: build, version: version, size: code.length }));

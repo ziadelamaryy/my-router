@@ -1,5 +1,5 @@
 // My Router for iPhone. Runs in the free Scriptable app. Built by ios/build.js
-const VERSION = "__VERSION__", BUILD = "__BUILD__", UPDATES = "__UPDATES__";
+const VERSION = "__VERSION__", BUILD = "__BUILD__", UPDATES = "__UPDATES__", REPORT = "__REPORT__";
 function saved() {
   try { const fm = FileManager.local(), d = fm.documentsDirectory(), f = fm.joinPath(d, 'my-router-update.json'); return fm.fileExists(f) ? JSON.parse(fm.readString(f)) : null; } catch (e) { return null; }
 }
@@ -83,18 +83,30 @@ const guard = (r) => {
 const first = db.routers.filter((x) => local(x.ip))[0];
 const state = js({ kv: db.kv, routers: db.routers, ua: UA }).replace(/</g, '\\u003c');
 const html = PAGE.replace('"__STATE__"', () => state), limit = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('The page did not load'); })]);
-// Shown only once it really has content. A page that does not come is loaded again
-async function fill() {
-  await limit(ui.loadHTML(html, 'https://' + (first ? first.ip : '192.168.1.1') + '/'), 6000);
-  if (!await limit(ui.evaluateJavaScript('document.getElementById("m").innerText.length'), 3000)) throw new Error('The page is empty');
-}
-for (let k = 1; !up; k++) {
+// The whole interface loaded before it was shown stayed black on a real iPhone the first time, while a small page never did.
+// So a small page is opened and shown first, and the interface is written into it once it is really on the screen
+const SHELL = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head><body style="margin:0;background:#f4f5f8;color:#17335c"><p style="font:600 22px -apple-system,sans-serif;text-align:center;margin-top:30vh">My Router</p><script>window.drawn=0;window.touched=0;(function look(){if(document.hidden||!window.innerHeight)return setTimeout(look,100);requestAnimationFrame(function(){requestAnimationFrame(function(){window.drawn=1})})})();addEventListener('touchstart',function(){window.touched=1},true)</script></body></html>`;
+const t0 = Date.now(), log = [], note = (x) => log.push(((Date.now() - t0) / 1000).toFixed(1) + ' ' + x);
+const shell = () => limit(ui.loadHTML(SHELL, 'https://' + (first ? first.ip : '192.168.1.1') + '/'), 5000);
+let touched = 0;
+note('build ' + BUILD + ' iOS ' + Device.systemVersion());
+for (let k = 1; ; k++) {
   ui = new WebView(); ui.shouldAllowRequest = guard;
-  try {
-    await fill(); up = true;
-  } catch (e) { if (k > 2) throw e; }
+  try { await shell(); note('shell'); break; } catch (e) { note('shell ' + e); if (k > 2) throw e; }
 }
-const closed = ui.present(true).then(() => { open = false; });
+const closed = ui.present(true).then(() => { open = false; note('closed'); });
+async function see() { return JSON.parse(await limit(ui.evaluateJavaScript('JSON.stringify({d:window.drawn,p:window.painted,h:document.hidden?1:0,w:innerWidth+"x"+innerHeight,t:window.touched,n:document.body.innerText.length,l:window.loaded?1:0})'), 2000)); }
+async function fill() {
+  for (let k = 0; k < 3 && open; k++) {
+    for (let i = 0; i < 12 && open; i++) { await wait(150); let v = null; try { v = await see(); } catch (e) { note('see ' + e); } if (v && v.d) { note('drawn ' + JSON.stringify(v)); k = 9; break; } }
+    if (k < 9 && open) { note('not drawn'); if (k < 2) try { await shell(); } catch (e) { note(String(e)); } }
+  }
+  if (!open) return;
+  await ui.evaluateJavaScript('document.open();document.write(' + js(html) + ');document.close();1');
+  up = true; note('written');
+  for (let i = 0; i < 6 && open; i++) { await wait(1500); if (open) try { const v = await see(); touched = touched || v.t; note(JSON.stringify(v)); } catch (e) { note('see ' + e); } }
+}
+fill().catch((e) => { problem = String(e); note(problem); });
 async function serve() {
   let quiet = 0, bad = 0;
   while (open) {
@@ -107,20 +119,10 @@ async function answer(o) {
   let r; try { r = await ops[o.op](o.a); } catch (e) { r = { err: String(e).slice(0, 160) }; }
   if (open && up) try { await ui.evaluateJavaScript('window.N&&N.got(' + o.i + ',' + js(r) + ')'); } catch (e) { }
 }
-// On a real iPhone the first opening sometimes stayed black. The page says when it has really been drawn (painted); if not, it is loaded again on screen
-async function drawn() {
-  for (let k = 0; k < 3 && open; k++) {
-    await wait(1500 + k * 1000); if (!open) return;
-    let ok = 0; try { ok = await limit(ui.evaluateJavaScript('window.painted?1:0'), 1500); } catch (e) { }
-    if (ok) return;
-    up = false; try { await fill(); } catch (e) { } up = true;
-  }
-}
-drawn();
 serve().catch((e) => { problem = String(e); });
 // This version opened and works: keep it, then look for a newer one. It is used the next time the app opens
 async function update() {
-  await wait(4000); if (!open || !await ui.evaluateJavaScript('document.getElementById("m").innerText.length')) return;
+  await wait(8000); if (!open || !up || !await ui.evaluateJavaScript('document.getElementById("m").innerText.length')) return;
   const m = saved(); if (m && m.build === BUILD && m.tries) { m.tries = 0; fm.writeString(upd('json'), js(m)); }
   const get = (f) => { const r = new Request(UPDATES + f); r.timeoutInterval = 60; return r; };
   const n = await get('iphone.json').loadJSON();
@@ -131,6 +133,10 @@ async function update() {
 }
 if (UPDATES) update().catch(() => { });
 await closed;
+if (REPORT && !touched) { // closed without being touched: probably the black page
+  const a = new Alert(); a.title = 'الصفحة كانت سودا؟'; a.message = 'لو أيوه، انسخ التقرير وابعته في الشات'; a.addAction('انسخ التقرير'); a.addCancelAction('لا، كانت تمام');
+  if (await a.present() === 0) Pasteboard.copy(log.join('\n'));
+}
 if (problem && fallback) throw new Error(problem);
 if (problem) { const a = new Alert(); a.title = 'My Router ' + VERSION; a.message = problem; a.addAction('OK'); await a.present(); }
 }

@@ -18,10 +18,11 @@ Read this first when continuing work on the app. It holds what was decided and w
 - The screens (`ui/`) and the steps on the router (`assets/router.js`) are shared: one change reaches both. Only `src/` is Android's own and only `ios/` is iPhone's own
 - One version number for both, from `AndroidManifest.xml`. Every update is made and tested for both, then released together
 - Claude makes the changes, runs the tests, updates these notes and pushes. The owner approves the design and tries it on the phones
-- Before a release run `test/ui.js`, `test/signin.js`, `test/router-jobs.js`, `test/jobs.js` and `test/iphone.js`
+- Before a release run `test/ui.js`, `test/signin.js`, `test/router-jobs.js`, `test/update.js`, `test/jobs.js` and `test/iphone.js`
 - The owner agreed to a public repository on his own profile. His name must not appear in the code or the app
 - iPhone updates: every push rebuilds `my-router.js` and `iphone.json` on the latest release. An installed copy checks them after opening, downloads a newer build and uses it the next time. A build that fails to open is dropped (`ios/native.js`). The repository was made public on 2026-12-30, so this works now. Confirmed on the owner's iPhone: it went from build 1 to 108 by itself. The download starts 8 seconds after opening, so an app closed too soon gets it later
-- Android does not update by itself yet
+- Android updates (from 1.6): `Update.java` reads `android.json` on the latest release at most twice a day, when the home page opens. A card offers the new version. The first time the phone needs "allow from this source", then Android asks its own question. Android 12 and newer may skip that question after the first self-update. The file is checked by size and SHA-256, and Android refuses another signing key
+- What a version brings is one line in `ui/news.json`, in both languages. Change it with every version
 
 ## Signing in and out
 
@@ -32,7 +33,7 @@ Read this first when continuing work on the app. It holds what was decided and w
 
 ## Making a new version
 
-1. Change the files in `ui/`, `assets/router.js` or `src/`
+1. Change the files in `ui/`, `assets/router.js`, `src/` or `ios/`, and the line in `ui/news.json`
 2. Raise `versionCode` and `versionName` in `AndroidManifest.xml`. The number in the app comes from there
 3. Push to `main`. GitHub tests, builds, signs and adds the APK under Releases
 

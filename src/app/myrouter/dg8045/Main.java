@@ -1,6 +1,7 @@
 package app.myrouter.dg8045;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.*;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -187,8 +188,54 @@ public class Main extends Activity {
     try { final JSONObject o = new JSONObject().put("s", s).put("ph", ph).put("d", d).put("u", u).put("p", p).put("mb", mb).put("why", why);
       h.post(new Runnable() { public void run() { ui.evaluateJavascript("onSpeed(" + o + ")", null); } }); } catch (JSONException e) { }
   }
-  @Override protected void onResume() { super.onResume(); if (ui != null) ui.evaluateJavascript("window.wake&&wake()", null); }
+  @Override protected void onResume() { super.onResume(); if (ui != null) ui.evaluateJavascript("window.wake&&wake();window.updBack&&updBack()", null); }
   static String fmt(double v) { return String.format(Locale.US, "%.1f", v); } // bits per nanosecond * 1000 = Mbps
+
+  // ---- new versions of the app (see Update.java and ui/update.js)
+  volatile boolean updating; BroadcastReceiver answer;
+  void upd(String s, int p, String why) { try { updJs(new JSONObject().put("s", s).put("p", p).put("why", why)); } catch (JSONException e) { } }
+  void updJs(final JSONObject o) { h.post(new Runnable() { public void run() { ui.evaluateJavascript("onUpd(" + o.toString().replace("\u2028", "").replace("\u2029", "") + ")", null); } }); }
+  boolean canInstall() {
+    try { return Build.VERSION.SDK_INT >= 26 ? (Boolean) android.content.pm.PackageManager.class.getMethod("canRequestPackageInstalls").invoke(getPackageManager()) : Settings.Secure.getInt(getContentResolver(), "install_non_market_apps", 0) == 1; } catch (Exception e) { return false; }
+  }
+  void update(final JSONObject n) {
+    if (updating) return; updating = true;
+    new Thread(new Runnable() { public void run() {
+      try {
+        File f = new File(getCacheDir(), "update.apk");
+        Update.fetch(Update.BASE, n.getString("file"), n.getLong("size"), n.getString("sha"), f, new Update.Live() { public void now(int p) { upd("load", p, ""); } });
+        upd("inst", 100, ""); install(f);
+      } catch (Throwable e) { upd("err", 0, String.valueOf(e)); }
+      updating = false;
+    }}).start();
+  }
+  void install(File f) throws Exception {
+    android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+    for (android.content.pm.PackageInstaller.SessionInfo x : pi.getMySessions()) try { pi.abandonSession(x.getSessionId()); } catch (Exception e) { }
+    android.content.pm.PackageInstaller.SessionParams q = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+    q.setAppPackageName(getPackageName()); q.setSize(f.length());
+    // Android 12 and newer may then skip its question, once the app has already updated itself
+    if (Build.VERSION.SDK_INT >= 31) try { q.getClass().getMethod("setRequireUserAction", int.class).invoke(q, 2); } catch (Exception e) { }
+    int id = pi.createSession(q); android.content.pm.PackageInstaller.Session s = pi.openSession(id);
+    try {
+      OutputStream o = s.openWrite("app", 0, f.length()); InputStream in = new FileInputStream(f); byte[] b = new byte[16384]; int k;
+      while ((k = in.read(b)) > 0) o.write(b, 0, k); s.fsync(o); in.close(); o.close();
+      listen();
+      PendingIntent p = PendingIntent.getBroadcast(this, id, new Intent(getPackageName() + ".UPDATE").setPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0));
+      s.commit(p.getIntentSender());
+    } finally { s.close(); }
+  }
+  synchronized void listen() throws Exception {
+    if (answer != null) return;
+    answer = new BroadcastReceiver() { public void onReceive(Context c, Intent i) {
+      int s = i.getIntExtra("android.content.pm.extra.STATUS", 1);
+      if (s == -1) { upd("ask", 100, ""); Intent q = i.getParcelableExtra(Intent.EXTRA_INTENT); try { startActivity(q); } catch (Exception e) { upd("err", 0, String.valueOf(e)); } }
+      else if (s == 3) upd("ask", 100, ""); // the user said no for now
+      else if (s != 0) upd("err", 0, s + " " + i.getStringExtra("android.content.pm.extra.STATUS_MESSAGE"));
+    }};
+    IntentFilter f = new IntentFilter(getPackageName() + ".UPDATE");
+    if (Build.VERSION.SDK_INT >= 33) Context.class.getMethod("registerReceiver", BroadcastReceiver.class, IntentFilter.class, int.class).invoke(this, answer, f, 4); else registerReceiver(answer, f); // 4: from this app only
+  }
 
   // ---- jobs on the router's own pages (see router.js)
   int jobN, jobSeq; boolean jobOn, jobLogin;
@@ -247,7 +294,7 @@ public class Main extends Activity {
     ui.evaluateJavascript("refresh()", null);
   }
   @Override public void onBackPressed() { if (isManual) closeManual(); else ui.evaluateJavascript("goBack()", new ValueCallback<String>() { public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); } }); }
-  @Override protected void onDestroy() { busy = false; run++; h.removeCallbacksAndMessages(null); router.destroy(); ui.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { busy = false; run++; h.removeCallbacksAndMessages(null); if (answer != null) unregisterReceiver(answer); router.destroy(); ui.destroy(); super.onDestroy(); }
 
   class Api {
     @JavascriptInterface public String get(String k) { return sp.getString("kv_" + k, ""); }
@@ -301,6 +348,14 @@ public class Main extends Activity {
         asking = false;
       }}).start();
     }
+    @JavascriptInterface public String updInfo() { try { return new JSONObject().put("code", getPackageManager().getPackageInfo(getPackageName(), 0).versionCode).put("can", canInstall()).toString(); } catch (Exception e) { return "{}"; } }
+    @JavascriptInterface public void updCheck() { new Thread(new Runnable() { public void run() {
+      try { updJs(new JSONObject(Update.info(Update.BASE)).put("s", "info")); } catch (Exception e) { upd("noinfo", 0, String.valueOf(e)); }
+    }}).start(); }
+    @JavascriptInterface public void updGo(String json) { try { update(new JSONObject(json)); } catch (JSONException e) { upd("err", 0, "json"); } }
+    @JavascriptInterface public void updPerm() { h.post(new Runnable() { public void run() {
+      try { startActivity(Build.VERSION.SDK_INT >= 26 ? new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + getPackageName())) : new Intent(Settings.ACTION_SECURITY_SETTINGS)); } catch (Exception e) { upd("err", 0, String.valueOf(e)); }
+    }}); }
     @JavascriptInterface public void speed(int mb) { Main.this.speed(mb); }
     @JavascriptInterface public void job(final String name, final String args) {
       final String hash = "filter".equals(name) ? "wlan_access" : "channel".equals(name) ? "wlan" : "scan".equals(name) ? "diagnose_tools" : "wifi".equals(name) ? "wlan" : "wps".equals(name) ? "wlan_access" : "rename".equals(name) ? "landevices" : "restart".equals(name) ? "device_mngt" : name.startsWith("time") ? "parent_control" : null; if (hash == null) return;

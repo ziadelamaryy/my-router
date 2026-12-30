@@ -15,17 +15,17 @@ A small app for Android and iPhone (Arabic and English) that controls a Huawei D
 
 ## Privacy
 
-- The app talks to private network addresses only, except for the speed test, which you start yourself, and the iPhone update check
+- The app talks to private network addresses only, except for the speed test, which you start yourself, and the check for a new version
 - The router password is kept in Android Keystore or the iPhone Keychain
 - Android remembers the router's certificate and reports a changed one. On iPhone the router's serial number is compared instead
-- The iPhone version asks GitHub for updates when it opens
+- The app asks GitHub for the latest version number when it opens. Nothing about you or your router is sent
 - No accounts, ads or analytics
 
 ## Install
 
 Sign in with the router page's username and password, which are not the Wi-Fi password.
 
-**Android 6 or newer:** download the APK from the [latest release](https://github.com/ziadelamaryy/my-router/releases/latest) and open it.
+**Android 6 or newer:** download the APK from the [latest release](https://github.com/ziadelamaryy/my-router/releases/latest) and open it. From version 1.6 the app offers new versions itself.
 
 **iPhone:**
 

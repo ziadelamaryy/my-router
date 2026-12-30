@@ -20,7 +20,7 @@ function sech(k,fn){return E('div',{className:'sech'},E('h2',{textContent:t(k)})
 function skel(n){return E('div',{className:'list','aria-hidden':'true'},...Array.from({length:n},function(_,i){return E('div',{className:'link'},E('span',{className:'ib'}),E('span',{className:'txt'},E('div',{className:'sk',style:'width:'+(55-i*7)+'%'}),E('div',{className:'sk',style:'width:30%;height:10px;margin-top:8px'})))}))}
 // ---- routers
 function R(){return RT.filter(function(x){return x.id===C})[0]}
-function enter(id){App.put('out','');sheet=null;FM=null;C=id;App.put('last',id);D=[];loaded=false;err=null;tab='sum';busy=false;RS=0;refresh()}
+function enter(id){App.put('out','');OE=null;sheet=null;FM=null;C=id;App.put('last',id);D=[];loaded=false;err=null;tab='sum';busy=false;RS=0;refresh()}
 // ---- router data
 function refresh(user){if(user)UR=1;if(!C||JB)return;if(busy&&Date.now()-RS<3000)return;RS=Date.now();busy=true;draw();App.connect(C)}
 var X={};
@@ -266,7 +266,7 @@ function ckRun(){jobGo('scan',{},function(r){scSave(r);CK={ch:true};draw()});JB.
 // ---- restart, settings, page frame
 function restS(){show(function(){frame(t('rsq'),[E('p',{className:'hint',textContent:t('rsp')}),E('button',{className:'btn bad',textContent:t('rsg'),onclick:function(){jobGo('restart',{},function(){show(function(){frame(t('rsk'),[E('p',{className:'hint',textContent:t('rskp')}),btn('refresh',function(){sheet=null;refresh()})])})})}}),btn('no',shut,1)])})}
 // Signing out closes the router's session and stops the automatic sign-in. The username and password stay saved
-function out(){if(JB)return;var x=R();App.put('out',x.id);App.signOut();C=null;D=[];X={};loaded=false;busy=false;err=null;STK=[];sheet=null;FM=null;tab='login';$('m').scrollTop=0;draw()}
+function out(){if(JB)return;var x=R();App.put('out',x.id);App.signOut();C=null;D=[];X={};loaded=false;busy=false;err=null;STK=[];sheet=null;FM=null;OE=null;tab='login';$('m').scrollTop=0;draw()}
 function outR(){var i=App.get('out');return i?RT.filter(function(x){return x.id===i})[0]:null}
 function setP(){var c=chanV(),z=lastSp(),a=flt().mode==='allow';return[head(t('set')),gap(
  h2r(t('gN')),E('div',{className:'list'},item('key-round',t('wt'),X.ssid||'',wifiS),item(a?'lock':'lock-open',t('ti1'),X.flt?whoV():'',acc),item('history',t('mvs'),t('mvss'),go('moves')),X.wps===undefined?null:item('shield',t('wpsh'),t(X.wps?'wps1':'wps0'),wpsT)),
@@ -278,49 +278,6 @@ function sumP(){var cn=D.filter(function(d){return d.on}).length,nw=D.filter(fun
  return v.concat([gap(...nw.slice(0,2).map(function(d){return E('div',{className:'list pad ask'},E('div',{style:'display:flex;gap:14px;align-items:center'},ib('bell','w'),E('div',{},E('b',{textContent:t('newq')}),E('small',{},bd(nm(d))))),E('div',{className:'yn'},btn('yes2',function(){clr(d);dev(d)}),can(d)?E('button',{className:'btn alt no',textContent:t('nob'),onclick:function(){askStop(d)}}):null))}),
   PR===1&&WA?E('div',{className:'list'},item('lock-open',t('nopen'),t('nopenp'),pair,{tone:'w'})):null,hero(cn),tiles(),h2r(t('nowl')),
   !loaded?skel(3):on.length?E('div',{className:'list'},...on.slice(0,3).map(row),on.length>3?E('button',{className:'more',onclick:go('devs')},T[L].morel(on.length-3),chev()):null):E('p',{className:'nt',textContent:t('empty')}))])}
-// ---- signing in. The names shown are the saved ones; a router without a name takes its network name
-function rn(x){return x.name||x.ip}
-function choose(x){x.saved?enter(x.id):form(x,true)}
-function rcard(x,st,sub,fn){return E('button',{className:'rcd'+(st?' on':''),disabled:!fn,onclick:fn},E('span',{className:'ri',html:I.router}),E('span',{className:'txt'},E('b',{},bd(rn(x))),E('small',{textContent:sub})),st===1?E('span',{className:'spin sm','aria-hidden':'true'}):fn?chev():null)}
-function others(){return RT.filter(function(x){return x.id!==C}).map(function(x){return rcard(x,0,t(x.saved?'lg_sv':'lg_ns'),function(){choose(x)})})}
-function newR(){return E('button',{className:'act ctr',onclick:function(){form()}},E('span',{html:I.plus}),t('radd'))}
-function lgH(a,b){return E('div',{className:'bt'},E('span',{html:logo()}),E('b',{textContent:a}),b?E('small',{},b):null)}
-function lgP(k){return E('div',{className:'boot gap'},...k.filter(Boolean))}
-function loginP(){if(!RT.length)return formP();var z=outR();
- if(z){if(!FM||FM.id!==z.id)FM={id:z.id,n:z.name,ip:z.ip,u:z.user,p:'',k:z.saved,saved:z.saved,kept:z.saved};var o=RT.filter(function(x){return x!==z}).map(function(x){return rcard(x,0,t(x.saved?'lg_sv':'lg_ns'),function(){choose(x)})});
-  return[lgP([lgH(rn(z),t('lg_newp')),formB(false),...(o.length?[h2r(t('lg_oth')),...o]:[]),newR(),E('button',{className:'act ctr mu',textContent:t('lang'),onclick:lang})])]}
- return[lgP([lgH(t('appn'),t('lg_ch')),...RT.map(function(x){return rcard(x,0,t(x.saved?'lg_sv':'lg_ns'),function(){choose(x)})}),newR(),E('button',{className:'act ctr mu',textContent:t('lang'),onclick:lang})])]}
-// Shown from the moment a router is opened until its data has arrived, or until the reason it failed is known
-function why(){return err==='login'&&/another|already|logged ?in|in use|other user|else/i.test(SAID)?'inuse':err}
-function bootP(){var x=R(),o=others(),w=why(),again=function(){refresh()};
- if(!err)return[lgP([lgH(t('appn'),t(o.length?'lg_ch':'lg_in')),rcard(x,1,t('lg_now')),...o,newR(),E('p',{className:'nt c',role:'status',textContent:t(o.length?'lg_last':'btw')})])];
- var more=o.length?[h2r(t('lg_oth')),...o]:[];
- if(w==='login'){if(!FM||FM.id!==x.id)FM={id:x.id,n:x.name,ip:x.ip,u:x.user,p:'',k:x.saved||undefined===x.saved,bad:1};return[lgP([lgH(t('lg_bad'),E('span',{},t('lg_badp'),bd(rn(x)))),formB(true),SAID?E('p',{className:'nt c'},t('said'),bd(SAID)):null,...more,WHY?E('button',{className:'act ctr mu',textContent:t('ccopy2'),onclick:function(){App.copy('signin '+err+' | '+WHY+' | '+SAID);toast('copied')}}):null])]}
- if(w==='inuse')return[lgP([lgH(t('lg_use'),t('lg_usep')),ibtn('refresh-cw','retry',again),E('p',{className:'nt c',textContent:t('lg_useh')}),...more])];
- if(w==='cert')return[lgP([lgH(t('cert'),t('lg_cert')),...o,btn('mine',function(){App.forgetPin(C);refresh()},1),E('p',{className:'nt c',textContent:t('certp')})])];
- if(w==='model')return[lgP([lgH(t('lg_mod'),t('lg_modp')),btn('openp',function(){App.openRouter()}),btn('retry',again,1),...more])];
- return[lgP([lgH(t('lg_off'),t('lg_offp')),ibtn('wifi','lg_wf',function(){App.open('wifi')}),ibtn('refresh-cw','retry',again,'alt'),E('div',{className:'list pad'},E('b',{style:'font-weight:500',textContent:t('lg_chk')}),...[1,2,3].map(function(n){return E('p',{textContent:t('lg_c'+n)})})),...more])]}
-// One form for a new router, a changed one and a refused password
-var FM=null;
-function form(x,ask){FM={id:x?x.id:'',n:x?x.name:'',ip:x?x.ip:'192.168.1.1',u:x?x.user:'',p:'',k:!x||x.saved||!!ask,edit:!!x&&!ask,ask:!!ask,saved:!!x&&x.saved,more:!!x&&!ask};sheet=null;go('form')()}
-function fld(i,k,id,o,end){return E('label',{className:'fl'},E('span',{html:I[i]}),E('span',{className:'fb'},E('small',{textContent:t(k)}),E('input',Object.assign({id:id,autocomplete:'off',autocapitalize:'none',spellcheck:false},o))),end)}
-function formB(retry){var f=FM,er=E('p',{className:'err c',role:'alert',hidden:!f.e,textContent:f.e?t(f.e):''}),eye=E('button',{type:'button',className:'act',textContent:t('show'),onclick:function(){var i=$('fp'),h=i.type==='password';i.type=h?'text':'password';eye.textContent=t(h?'hide':'show')}});eye.hidden=!!f.kept&&!f.p;
- return E('form',{className:'gap',noValidate:true,onsubmit:function(e){e.preventDefault();var ip=f.ip.trim();if(!ip||!f.u.trim()||!f.p&&!f.kept&&!(f.edit&&(f.saved||!f.k))){f.e='fill';return draw()}
-   var id=App.save(f.id,f.n.trim(),ip,f.u.trim(),f.p,f.k);if(!id){f.e='badip';f.more=true;return draw()}RT=J(App.routers(),[]);var ed=f.edit;FM=null;if(ed){goBack();toast('saved')}else enter(id)}},
-  E('div',{className:'fg'+(retry?' bad':'')},fld('user','user','fu',{dir:'ltr',value:f.u,oninput:function(){f.u=this.value}}),fld('key-round','pass','fp',{dir:'ltr',type:'password',value:f.p,placeholder:f.kept?'••••••••':f.edit&&f.saved?t('pwk'):'',className:f.kept?'kp':'',oninput:function(){f.p=this.value;eye.hidden=!!f.kept&&!f.p}},eye)),
-  retry&&!f.e?E('p',{className:'nt w',style:'display:flex;gap:8px;align-items:center'},E('span',{html:I['triangle-alert'],style:'display:block'}),t('lg_chkp')):null,er,
-  E('button',{type:'button',className:'rem',role:'switch','aria-checked':String(!!f.k),onclick:function(){f.k=!f.k;draw()}},E('span',{},E('b',{textContent:t('lg_rem')}),E('small',{textContent:t('lg_remp')})),E('span',{className:'tg'},E('i',{}))),
-  E('button',{className:'btn',textContent:t(f.edit?'save':'enter')}),
-  E('p',{className:'nt c',textContent:t(retry?'lg_st':'lg_stk')}),
-  retry?null:E('button',{type:'button',className:'act ctr','aria-expanded':String(!!f.more),onclick:function(){f.more=!f.more;draw()}},t('lg_more'),E('span',{className:'dn'+(f.more?' up':''),html:I['chevron-down']})),
-  retry||!f.more?null:E('div',{className:'fg'},fld('pencil','lg_nm','fn',{value:f.n,maxLength:30,placeholder:t('lg_nmp'),oninput:function(){f.n=this.value}}),fld('router','lg_ad','fa',{dir:'ltr',inputMode:'decimal',value:f.ip,oninput:function(){f.ip=this.value}})))}
-function formP(){if(!FM)FM={id:'',n:'',ip:'192.168.1.1',u:'',p:'',k:true};var f=FM,first=tab==='login';return[first?null:head('',null,1),E('div',{className:'boot gap'+(first?'':' top')},lgH(f.edit?t('redit'):f.ask?rn({name:f.n,ip:f.ip}):t('lg_new'),t('lg_newp')),formB(false),f.edit?E('button',{className:'act ctr',style:'color:var(--stop)',textContent:t('rdel'),onclick:function(){delQ(f)}}):null,first?E('button',{className:'act ctr mu',textContent:t('lang'),onclick:lang}):null)]}
-function delQ(f){show(function(){frame(t('lg_dq'),[E('p',{className:'hint',textContent:t('lg_dp')}),E('button',{className:'btn bad',textContent:t('del'),onclick:function(){App.remove(f.id);RT=J(App.routers(),[]);sheet=null;FM=null;if(C===f.id){C=null;STK=[];tab='login';draw()}else goBack()}}),btn('no',shut,1)])})}
-function autoName(){var x=R();if(!x||x.name||!X.ssid)return;var n=X.ssid,k=2;while(RT.some(function(y){return y.name===n}))n=X.ssid+' '+k++;App.save(x.id,n,x.ip,x.user,'',!!x.saved);RT=J(App.routers(),[])}
-function addRow(){return E('button',{className:'link',onclick:function(){form()}},ib('plus'),E('span',{className:'txt'},E('b',{textContent:t('radd')})))}
-function rrow(x,fn,cur){return item('router',rn(x),E('span',{},bd(x.ip),' · '+t(x.saved?'sv':'nsv')),fn,{v:cur?t('cur'):'',vc:'good'})}
-function swSheet(){show(function(){frame(t('swr'),[E('div',{className:'list'},...RT.map(function(x){return rrow(x,function(){x.id===C?shut():choose(x)},x.id===C)}),addRow())])})}
-function rtS(){show(function(){frame(t('rtsv'),[E('div',{className:'list'},...RT.map(function(x){return rrow(x,function(){form(x)},x.id===C)}),addRow())])})}
 // A refresh that failed while the app was already open
 function errBox(){var w=why();return E('div',{className:'list pad',role:'alert'},E('b',{style:'display:block;font-weight:600;font-size:18px',textContent:t({login:'lg_bad',inuse:'lg_use',offline:'lg_off',model:'lg_mod'}[w]||w)}),E('p',{textContent:t({login:'lg_st',inuse:'lg_useh',offline:'lg_offp',model:'lg_modp'}[w]||w+'p')}),w==='cert'?btn('mine',function(){App.forgetPin(C);refresh()}):btn('retry',refresh),w==='login'?btn('redit',function(){form(R())},1):null,RT.length>1?btn('swr',swSheet,1):null,WHY?btn('ccopy2',function(){App.copy('signin '+err+' | '+WHY+' | '+SAID);toast('copied')},1):null)}
 var PAGES={login:loginP,form:formP,sum:sumP,devs:devsP,set:setP,acc:accP,pick:pickP,dev:devP,rname:rnameP,moves:movesP,line:lineP,speed:speedP,chan:chP,check:checkP,times:timesP};

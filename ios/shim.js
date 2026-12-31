@@ -19,10 +19,12 @@
   var id = '', host = '', frame = null, path = '', ready = false, load = 0, fail = null, files = {}, ver = '', SYNC = ['/js/access.js', '/js/device_info.js', '/js/host_info.js'];
   try { SYNC = SYNC.concat(JSON.parse(ST.kv.sync || '[]')); } catch (e) { }
   // Once the device list has come, everything else that is about to be asked for is fetched together instead of one after the other
-  var pre = {}, MORE = ['ntwk/dslinfo', 'system/deviceinfo', 'system/loginfo', 'ntwk/macfilter', 'ntwk/wlanfilter?frequency=2.4GHz', 'system/diagnose_wlan_basic?type=1', 'ntwk/ethwaninfo', 'ntwk/wlanwps?frequency=2.4GHz', 'ntwk/WlanBasic'];
+  var lost = [], pre = {}, MORE = ['ntwk/dslinfo', 'system/deviceinfo', 'system/loginfo', 'ntwk/macfilter', 'ntwk/wlanfilter?frequency=2.4GHz', 'system/diagnose_wlan_basic?type=1', 'ntwk/ethwaninfo', 'ntwk/wlanwps?frequency=2.4GHz', 'ntwk/WlanBasic'];
   function http(o) {
     o.host = host; var k = o.m === 'GET' && pre[o.u]; if (k) { delete pre[o.u]; if (Date.now() - k.at < 8000) return k.p; }
-    var p = N('http', o);
+    // Reading again is harmless, so one lost answer is asked for a second time. An order (POST) is never sent twice
+    var p = N('http', o).then(function (r) { return r.err && o.m === 'GET' ? new Promise(function (k) { later(k, 400); }).then(function () { return N('http', o); }) : r; });
+    p.then(function (r) { if (r.err || r.st >= 400) { lost.push(strip(o.u).slice(-60) + ' ' + String(r.err || r.st).slice(0, 60)); lost = lost.slice(-4); } });
     if (busy && o.m === 'GET' && o.u === '/api/system/HostInfo') p.then(function (r) { if (busy && /MACAddress/.test(r.t || '')) MORE.forEach(function (x) { var u = '/api/' + x; pre[u] = { at: Date.now(), p: N('http', { m: 'GET', u: u, host: host }) }; }); });
     return p;
   }
@@ -131,13 +133,15 @@
   function sign() { return N('pass', { id: id }).then(function (p) { try { if (RR()) RR().login(find(id).user || '', p || ''); } catch (e) { } }); }
 
   // ---- jobs on the router's own pages (router.js)
-  var jobN = 0, jobSeq = 0, jobOn = false, jobLogin = false;
+  var again = 0, jobN = 0, jobSeq = 0, jobOn = false, jobLogin = false;
   var PAGE = { filter: 'wlan_access', channel: 'wlan', scan: 'diagnose_tools', wifi: 'wlan', wps: 'wlan_access', rename: 'landevices', restart: 'device_mngt', timeadd: 'parent_control', timedel: 'parent_control' };
   function sendJob(name, s, o) { o = o || {}; o.job = name; o.s = s; call('onJob', o); }
-  function endJob(name, s, o) { jobOn = false; jobN++; sendJob(name, s, o); }
+  // "nopage": the router's page opened empty and nothing on it was pressed yet, so opening it again is safe
+  function endJob(name, s, o) {
+    if (o && o.d && lost.length) o.d += ' lost ' + lost.join(', '); jobOn = false; jobN++; sendJob(name, s, o); }
   function job(name, a) {
     if (busy || jobOn || !id) return sendJob(name, 'busy');
-    jobOn = true; jobLogin = false; var s = ++jobSeq; openJob(name, a);
+    jobOn = true; jobLogin = false; again = 0; lost = []; var s = ++jobSeq; openJob(name, a);
     later(function () { if (s === jobSeq && jobOn) { blank(); endJob(name, 'unsure'); } }, 100000);
   }
   function openJob(name, a) { jobN++; go('/html/advance.html#' + PAGE[name]); jobTick(name, a, jobN, 0, false); }
@@ -149,6 +153,7 @@
     try {
       var o = JSON.parse(RR().run(n, name, a, begun)), s = o.s;
       if (s === 'login' && !jobLogin) { jobLogin = true; var w = ++jobN; sign(); later(function () { if (w === jobN && jobOn) openJob(name, a); }, 6000); return; }
+      if (s === 'nopage' && again++ < 2) return openJob(name, a);
       if (s !== 'busy') return endJob(name, s, o);
       return jobTick(name, a, n, k + 1, true);
     } catch (e) { }
